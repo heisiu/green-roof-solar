@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>綠色天台太陽能密鋪任務</title>
+  
+  <!-- 載入 React 18 運行環境 -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- 載入 Babel 用於瀏覽器即時編譯 JSX（網頁發佈環境可 100% 穩定執行） -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- 載入 Tailwind CSS 用於外觀設計 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <style>
+    /* 修正 iOS / iPadOS 上的滑動與觸控預設行為，使拖拉複製與點擊更順暢 */
+    .touch-none {
+      touch-action: none;
+    }
+    body {
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+    }
+    /* 彈出過渡動畫 */
+    .animate-fade-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <!-- React 掛載節點 -->
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // 自定義內置原生 SVG 圖標組件，解決瀏覽器端 ES6 import 缺失 lucide-react 的問題
+    const Zap = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    );
+
+    const RotateCw = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.72 2.73L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+    );
+
+    const Move = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 19 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+    );
+
+    const ArrowLeft = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    );
+
+    const FileText = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    );
+
+    const Unlock = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+    );
+
+    const Lock = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    );
+
+    const Check = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    );
+
+    const AlertTriangle = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    );
+
+    const Award = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+    );
+
+    function App() {
+      // 任務狀態 1: 任務一 (25x6m), 2: 任務二 (25x6m), 3: 任務三 (49x12m)
+      const [mission, setMission] = useState(1);
+      
+      // 分頁狀態: 'tiling' (天台拼圖頁) | 'notebook' (特工筆記頁)
+      const [currentPage, setCurrentPage] = useState('tiling');
+      
+      // 網格大小隨任務動態調整
+      const COLS = mission === 3 ? 49 : 25;
+      const ROWS = mission === 3 ? 12 : 6;
+      
+      // 已放置的太陽能板狀態
+      const [placedTiles, setPlacedTiles] = useState([]);
+      
+      // 當前選取的放置方向 'H' (橫向) 或 'V' (直向)
+      const [orientation, setOrientation] = useState('H');
+      
+      // 當前手指觸碰/滑鼠懸停的網格座標
+      const [hoveredCell, setHoveredCell] = useState(null);
+      
+      // 拖拉複製 (Drag to Copy) 的狀態
+      const [isDragging, setIsDragging] = useState(false);
+      const [dragSourceTile, setDragSourceTile] = useState(null);
+      const gridRef = useRef(null);
+      
+      // 課堂探究反思 (Q1 學生輸入的橫向、直向板數量)
+      const [reflections, setReflections] = useState({
+        studentHCount: '',
+        studentVCount: '',
+        reasoning: '',
+        starRating: 5
+      });
+
+      // 提示訊息
+      const [diagnosticMsg, setDiagnosticMsg] = useState({ 
+        type: 'info', 
+        text: '歡迎來到綠能特工隊！用手指點擊天台，開始挑戰鋪滿太陽能板吧！' 
+      });
+
+      // 當前太陽能板尺寸 (任務一使用 2x1, 任務二與三使用 3x2)
+      const currentTileSize = mission === 1 ? { w: 2, h: 1 } : { w: 3, h: 2 };
+      
+      // 當前擺放尺寸
+      const getActiveDimensions = () => {
+        const { w, h } = currentTileSize;
+        return orientation === 'H' ? { w, h } : { w: h, h: w };
+      };
+
+      // 切換任務自動清空天台，並返回第一頁，重置學生輸入
+      useEffect(() => {
+        handleClear();
+        setCurrentPage('tiling');
+      }, [mission]);
+
+      // 清空網格與表單
+      const handleClear = () => {
+        setPlacedTiles([]);
+        setDragSourceTile(null);
+        setIsDragging(false);
+        setReflections({
+          studentHCount: '',
+          studentVCount: '',
+          reasoning: '',
+          starRating: 5
+        });
+        setDiagnosticMsg({
+          type: 'info',
+          text: mission === 1 
+            ? '🏫 任務一：學校天台面積是 25米 X 6米，我們用市面上最常見的 2米 X 1米 太陽能板，設計一個能填滿天台、不留空隙的方案。'
+            : mission === 2
+            ? '⚡ 任務二：校長說，為了提升發電量，我們應該換一款最新研發、效率更高的太陽能板，尺寸是 3米 X 2米。現在，請你們用這款高效能板，同樣鋪在 25米 X 6米 的天台。記住，不能鋸斷太陽能板，也不能留空隙。'
+            : '🔥 任務三：天台面積擴大至 49米 X 12米，太陽能板同樣使用3米 X 2米 ，現在，請你們用這款高效能板設計一個能填滿天台、不留空隙的方案。'
+        });
+      };
+
+      // 檢查放置合法性 (回傳布林值)
+      const checkPlacementValid = (startX, startY, w, h, ignoreTileId = null, currentTiles = placedTiles) => {
+        if (startX + w > COLS || startY + h > ROWS || startX < 0 || startY < 0) {
+          return false;
+        }
+        for (let r = startY; r < startY + h; r++) {
+          for (let c = startX; c < startX + w; c++) {
+            const overlappingTile = currentTiles.find(tile => {
+              if (ignoreTileId && tile.id === ignoreTileId) return false;
+              return (
+                c >= tile.x && 
+                c < tile.x + tile.w && 
+                r >= tile.y && 
+                r < tile.y + tile.h
+              );
+            });
+            if (overlappingTile) {
+              return false;
+            }
+          }
+        }
+        return true;
+      };
+
+      // 點擊網格：無拖曳時的單純點擊放置或刪除
+      const handleGridClick = (x, y) => {
+        const clickedTile = placedTiles.find(tile => 
+          x >= tile.x && x < tile.x + tile.w && 
+          y >= tile.y && y < tile.y + tile.h
+        );
+
+        if (clickedTile) {
+          setPlacedTiles(prev => prev.filter(t => t.id !== clickedTile.id));
+          return;
+        }
+
+        const { w, h } = getActiveDimensions();
+        const isValid = checkPlacementValid(x, y, w, h);
+
+        if (isValid) {
+          const newTile = {
+            id: "tile-" + Date.now() + "-" + Math.random().toString(36).substr(2, 5),
+            x,
+            y,
+            w,
+            h,
+            orientation
+          };
+          setPlacedTiles(prev => [...prev, newTile]);
+          setDiagnosticMsg({ 
+            type: 'success', 
+            text: '🎉 放得真漂亮！按住它往旁邊拖曳，可以連續複製喔！' 
+          });
+        } else {
+          setDiagnosticMsg({ 
+            type: 'error', 
+            text: '提示：出界或重疊囉！請重新思考擺放的位置。' 
+          });
+        }
+      };
+
+      // 當使用者在某一格上開始「按下」
+      const handleCellPointerDown = (x, y, e) => {
+        const foundTile = placedTiles.find(tile => 
+          x >= tile.x && x < tile.x + tile.w && 
+          y >= tile.y && y < tile.y + tile.h
+        );
+
+        if (foundTile) {
+          setIsDragging(true);
+          setDragSourceTile(foundTile);
+          if (e.cancelable) e.preventDefault();
+        }
+      };
+
+      // 拖拉複製的核心邏輯
+      const processDragFill = (targetX, targetY) => {
+        if (!isDragging || !dragSourceTile) return;
+
+        const sX = dragSourceTile.x;
+        const sY = dragSourceTile.y;
+        const tW = dragSourceTile.w;
+        const tH = dragSourceTile.h;
+
+        const alignedX = sX + Math.round((targetX - sX) / tW) * tW;
+        const alignedY = sY + Math.round((targetY - sY) / tH) * tH;
+
+        if (alignedX === sX && alignedY === sY) return;
+
+        setPlacedTiles(prev => {
+          const alreadyExists = prev.some(t => t.x === alignedX && t.y === alignedY && t.w === tW && t.h === tH);
+          if (alreadyExists) return prev;
+
+          const isValid = checkPlacementValid(alignedX, alignedY, tW, tH, null, prev);
+          if (isValid) {
+            const clonedTile = {
+              id: "tile-clone-" + Date.now() + "-" + Math.random().toString(36).substr(2, 5),
+              x: alignedX,
+              y: alignedY,
+              w: tW,
+              h: tH,
+              orientation: dragSourceTile.orientation
+            };
+            return [...prev, clonedTile];
+          } else {
+            setTimeout(() => {
+              setDiagnosticMsg({ 
+                type: 'error', 
+                text: '提示：出界或重疊囉！請重新思考擺放的位置。' 
+              });
+            }, 0);
+          }
+          return prev;
+        });
+      };
+
+      const handleCellMouseEnter = (x, y) => {
+        setHoveredCell({ x, y });
+        if (isDragging && dragSourceTile) {
+          processDragFill(x, y);
+        }
+      };
+
+      const handleTouchMove = (e) => {
+        if (!isDragging || !dragSourceTile) return;
+        
+        const touch = e.touches[0];
+        const element = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (!element) return;
+
+        const xAttr = element.getAttribute('data-x');
+        const yAttr = element.getAttribute('data-y');
+        if (xAttr !== null && yAttr !== null) {
+          const tx = parseInt(xAttr, 10);
+          const ty = parseInt(yAttr, 10);
+          setHoveredCell({ x: tx, y: ty });
+          processDragFill(tx, ty);
+        }
+      };
+
+      const handlePointerUp = () => {
+        setIsDragging(false);
+        setDragSourceTile(null);
+      };
+
+      useEffect(() => {
+        window.addEventListener('mouseup', handlePointerUp);
+        window.addEventListener('touchend', handlePointerUp);
+        return () => {
+          window.removeEventListener('mouseup', handlePointerUp);
+          window.removeEventListener('touchend', handlePointerUp);
+        };
+      }, [isDragging, dragSourceTile]);
+
+      const totalTilesCount = placedTiles.length;
+      const totalArea = COLS * ROWS;
+      
+      const coveredCells = new Set();
+      placedTiles.forEach(tile => {
+        for (let r = tile.y; r < tile.y + tile.h; r++) {
+          for (let c = tile.x; c < tile.x + tile.w; c++) {
+            coveredCells.add(r + "-" + c);
+          }
+        }
+      });
+
+      const coveredArea = coveredCells.size;
+      const coveragePercent = Math.min(100, Math.round((coveredArea / totalArea) * 100));
+      const isCompleted = coveragePercent === 100;
+
+      const actualHCount = placedTiles.filter(t => t.orientation === 'H').length;
+      const actualVCount = placedTiles.filter(t => t.orientation === 'V').length;
+
+      const isHAnswerCorrect = parseInt(reflections.studentHCount, 10) === actualHCount;
+      const isVAnswerCorrect = parseInt(reflections.studentVCount, 10) === actualVCount;
+      const isQ1Correct = isHAnswerCorrect && isVAnswerCorrect;
+
+      const cellWidth = mission === 3 ? '18px' : '28px';
+      const cellHeight = mission === 3 ? '22px' : '36px';
+
+      const handleExportReport = () => {
+        const reportText = `
+☀️☀️☀️ 太陽能天台拼圖 · 特工探究報告 ☀️☀️☀️
+天台規格：${COLS}米 × ${ROWS}米 (總面積 ${totalArea} 平方米)
+目前挑戰：任務 ${mission === 1 ? '一' : mission === 2 ? '二' : '三'}
+---------------------------------------------
+🎒 【我們的鋪設數據】
+■ 太陽能板總數：${totalTilesCount} 塊 (橫向: ${actualHCount} 塊, 直向: ${actualVCount} 塊)
+■ 已覆蓋總面積：${coveredArea} 平方米
+■ 天台覆蓋率：${coveragePercent}% (完美 100% 密鋪！)
+
+💡 【特工的思考成果】
+■ Q1. 太陽能板數量統計驗證：${isQ1Correct ? '驗證正確！✅' : '數據有誤差 ❌'}
+■ Q2. 我們給這次作品的分數：${'★'.repeat(reflections.starRating)}${'☆'.repeat(5 - reflections.starRating)}
+■ Q3. 太陽能板與天台的邊長關係探究：
+  ${reflections.reasoning || '未填寫'}
+---------------------------------------------
+數學小驚喜：我們完成了一次完美的幾何密鋪探究！
+`;
+
+        const el = document.createElement('textarea');
+        el.value = reportText;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+
+        setDiagnosticMsg({
+          type: 'success',
+          text: '🏆 報告複製成功！可以直接在 ClassIn、Word 或筆記軟體中貼上繳交囉!'
+        });
+      };
+
+      return (
+        <div className="min-h-screen bg-white text-slate-800 flex flex-col font-sans select-none overflow-x-hidden">
+          
+          {/* 頂部導航 */}
+          <header className="bg-white border-b-2 border-emerald-500 py-4 px-6 flex flex-col md:flex-row justify-between items-center gap-4 shadow-sm font-sans">
+            <div className="flex items-center gap-3">
+              <div className="bg-emerald-500 p-2.5 rounded-xl text-white shadow-md">
+                <Zap className="w-5 h-5 animate-bounce" />
+              </div>
+              <div>
+                <h1 className="text-lg font-black tracking-wider text-emerald-700 flex items-center gap-1.5">
+                  天台綠能大作戰！
+                </h1>
+                <p className="text-xs text-slate-500 font-bold">在天台上施展密鋪法術 🧩</p>
+              </div>
+            </div>
+            
+            {/* 任務切換 */}
+            <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-sm">
+              <button
+                onClick={() => setMission(1)}
+                className={`px-6 py-2 rounded-lg text-xs font-bold transition-all ${
+                  mission === 1 
+                    ? 'bg-blue-600 text-white shadow-sm scale-105' 
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                任務一
+              </button>
+              <button
+                onClick={() => setMission(2)}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                  mission === 2 
+                    ? 'bg-yellow-500 text-slate-900 shadow-sm scale-105' 
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                任務二
+              </button>
+              <button
+                onClick={() => setMission(3)}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                  mission === 3 
+                    ? 'bg-emerald-500 text-white shadow-sm scale-105' 
+                    : 'text-slate-400 hover:text-slate-800'
+                }`}
+              >
+                任務三
+              </button>
+            </div>
+          </header>
+
+          <main className="flex-1 p-4 max-w-7xl mx-auto w-full flex flex-col gap-4 overflow-x-hidden">
+            
+            {currentPage === 'tiling' ? (
+              /* ==================== 頁面一：天台拼圖頁面 ==================== */
+              <div className="flex flex-col gap-4 animate-fade-in">
+                
+                {/* 天台即時統計 */}
+                <div className="grid grid-cols-4 gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                  <div className="bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+                    <span className="text-[10px] text-slate-500 block font-bold mb-0.5">已放板子</span>
+                    <span className="text-xl font-black text-slate-800 font-mono">{totalTilesCount}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+                    <span className="text-[10px] text-slate-500 block font-bold mb-0.5">綠化面積</span>
+                    <span className="text-xl font-black text-emerald-600 font-mono">{coveredArea} ㎡</span>
+                  </div>
+                  
+                  {isCompleted ? (
+                    <button
+                      onClick={() => setCurrentPage('notebook')}
+                      className="bg-emerald-500 hover:bg-emerald-600 text-white p-2 rounded-xl text-center border-2 border-emerald-400 font-black shadow-lg animate-pulse flex flex-col items-center justify-center scale-105 transform transition-transform"
+                    >
+                      <span className="text-[10px] text-emerald-100 block font-bold mb-0.5 animate-bounce">✨ 100% 成功！</span>
+                      <span className="text-xs font-bold">👉 前往下一步 📝</span>
+                    </button>
+                  ) : (
+                    <div className="bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+                      <span className="text-[10px] text-slate-500 block font-bold mb-0.5">覆蓋進度</span>
+                      <span className="text-xl font-black text-amber-500 font-mono">
+                        {coveragePercent}%
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+                    <span className="text-[10px] text-slate-500 block font-bold mb-0.5">剩下格數</span>
+                    <span className="text-xl font-black text-rose-500 font-mono">{totalArea - coveredArea}</span>
+                  </div>
+                </div>
+
+                {/* 密鋪網格工作區 */}
+                <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-md flex flex-col">
+                  
+                  {/* 網格頂部控制區：標題與右上角裝備預覽 */}
+                  <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4 border-b border-slate-100 pb-4">
+                    <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      🏫 學校天台平面圖
+                    </h3>
+
+                    {/* 右上角配備預覽：顯示直放/橫放比例、尺寸與旋轉快捷鍵 */}
+                    <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-2 px-3 shadow-inner self-end sm:self-auto">
+                      <div className="text-right">
+                        <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+                          {mission === 1 ? '新手板' : '高效黃金板'}
+                        </div>
+                        <div className="text-xs font-black text-slate-700">
+                          {orientation === 'H' ? '橫向擺放' : '直向擺放'}
+                        </div>
+                        <div className="text-[10px] font-mono font-bold text-emerald-600">
+                          {mission === 1 ? '2米 × 1米' : '3米 × 2米'}
+                        </div>
+                      </div>
+                      
+                      {/* 2D 比例極簡圖 */}
+                      <div className="w-12 h-12 bg-white rounded-xl border border-slate-200 flex items-center justify-center relative shadow-sm">
+                        <div 
+                          className={`transition-all duration-300 rounded border-2 shadow-inner flex items-center justify-center ${
+                            mission === 1 ? 'bg-blue-500 border-blue-400' : 'bg-teal-500 border-teal-400'
+                          }`}
+                          style={{
+                            width: orientation === 'H' ? '32px' : '20px',
+                            height: orientation === 'H' ? '20px' : '32px',
+                          }}
+                        >
+                          {/* 極簡矽晶格紋路 */}
+                          <div className="absolute inset-0 opacity-15 grid grid-cols-2 grid-rows-2 gap-[1px] p-[1px]">
+                            <div className="border border-white/60"></div>
+                            <div className="border border-white/60"></div>
+                            <div className="border border-white/60"></div>
+                            <div className="border border-white/60"></div>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* 點擊旋轉 */}
+                      <button
+                        onClick={() => setOrientation(orientation === 'H' ? 'V' : 'H')}
+                        className="p-2 bg-emerald-50 hover:bg-emerald-600 active:scale-95 text-white rounded-xl shadow-sm transition-all"
+                        title="按我旋轉擺向"
+                      >
+                        <RotateCw className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 網格本體與尺寸標記 */}
+                  <div className="flex flex-col items-center">
+                    {/* 頂部長度標示 */}
+                    <div className="w-full flex justify-between items-center px-10 mb-2">
+                      <span className="text-xs text-slate-400 font-bold">← 天台左側</span>
+                      <span className="text-sm bg-slate-100 px-4 py-1 rounded-full text-emerald-700 font-black tracking-wide border border-slate-200">
+                        總長度：{COLS} 米
+                      </span>
+                      <span className="text-xs text-slate-400 font-bold">天台右側 →</span>
+                    </div>
+
+                    {/* 網格與寬度 */}
+                    <div className="w-full flex items-center gap-3">
+                      {/* 左側寬度標示 - 總寬 */}
+                      <div className="flex flex-col justify-center items-center py-2 text-center select-none w-12">
+                        <div className="text-xs text-slate-400 font-bold mb-1">↑</div>
+                        <div className="flex flex-col items-center justify-center text-xs bg-slate-100 px-2 py-4 rounded-xl text-emerald-700 font-black border border-slate-200 gap-1.5 leading-none">
+                          <span>總</span>
+                          <span>寬</span>
+                          <span className="text-base text-emerald-600 font-mono font-black py-0.5 scale-125 transform select-none">
+                            {ROWS}
+                          </span>
+                          <span>米</span>
+                        </div>
+                        <div className="text-xs text-slate-400 font-bold mt-1">↓</div>
+                      </div>
+
+                      {/* 網格繪圖區 */}
+                      <div 
+                        ref={gridRef}
+                        onTouchMove={handleTouchMove}
+                        className="relative flex-1 bg-slate-100 p-3 rounded-2xl border-2 border-slate-200 select-none overflow-x-auto touch-none"
+                      >
+                        <div 
+                          className="grid relative gap-[1.5px] bg-slate-300 rounded-lg overflow-hidden"
+                          style={{ 
+                            gridTemplateColumns: `repeat(${COLS}, minmax(${cellWidth}, 1fr))`,
+                            gridTemplateRows: `repeat(${ROWS}, ${cellHeight})` 
+                          }}
+                          onMouseLeave={() => setHoveredCell(null)}
+                        >
+                          {/* 1. 底層：水泥灰色天台網格 */}
+                          {Array.from({ length: ROWS }).map((_, rIdx) => (
+                            Array.from({ length: COLS }).map((_, cIdx) => {
+                              let isHovered = false;
+                              let hoverIsValid = true;
+                              if (hoveredCell) {
+                                const { w, h } = getActiveDimensions();
+                                const inHoverRange = (
+                                  cIdx >= hoveredCell.x && cIdx < hoveredCell.x + w &&
+                                  rIdx >= hoveredCell.y && rIdx < hoveredCell.y + h
+                                );
+                                if (inHoverRange) {
+                                  isHovered = true;
+                                  const checkResult = checkPlacementValid(hoveredCell.x, hoveredCell.y, w, h);
+                                  hoverIsValid = checkResult;
+                                }
+                              }
+
+                              let cellBg = 'bg-slate-100 hover:bg-slate-50';
+                              if (isHovered) {
+                                cellBg = hoverIsValid ? 'bg-emerald-200/50 border border-emerald-400' : 'bg-rose-200/50 border border-rose-400';
+                              }
+
+                              const isMajorCol = cIdx % 5 === 0 && cIdx > 0;
+
+                              return (
+                                <div
+                                  key={`bg-${rIdx}-${cIdx}`}
+                                  data-x={cIdx}
+                                  data-y={rIdx}
+                                  style={{
+                                    gridColumn: `${cIdx + 1}`,
+                                    gridRow: `${rIdx + 1}`
+                                  }}
+                                  className={`relative transition-colors duration-75 cursor-pointer ${cellBg} ${
+                                    isMajorCol ? 'border-l-2 border-slate-400' : ''
+                                  }`}
+                                  onMouseEnter={() => handleCellMouseEnter(cIdx, rIdx)}
+                                  onMouseDown={(e) => handleCellPointerDown(cIdx, rIdx, e)}
+                                  onTouchStart={(e) => handleCellPointerDown(cIdx, rIdx, e)}
+                                  onClick={() => handleGridClick(cIdx, rIdx)}
+                                />
+                              );
+                            })
+                          ))}
+
+                          {/* 2. 上層：網格定位 */}
+                          {placedTiles.map(tile => (
+                            <div
+                              key={tile.id}
+                              className="pointer-events-none transition-all duration-150 p-[0.5px]"
+                              style={{
+                                gridColumn: `${tile.x + 1} / span ${tile.w}`,
+                                gridRow: `${tile.y + 1} / span ${tile.h}`,
+                                zIndex: 10
+                              }}
+                            >
+                              {/* 藍綠科技晶格面板 */}
+                              <div className={`w-full h-full rounded border flex items-center justify-center shadow-sm relative overflow-hidden ${
+                                tile.orientation === 'H' 
+                                  ? 'bg-blue-600 border-blue-400' 
+                                  : 'bg-teal-600 border-teal-400'
+                              }`}>
+                                <div className="absolute inset-0 opacity-15 pointer-events-none grid grid-cols-3 grid-rows-2 gap-[1px] p-[2px]">
+                                  <div className="border border-white/60"></div>
+                                  <div className="border border-white/60"></div>
+                                  <div className="border border-white/60"></div>
+                                  <div className="border border-white/60"></div>
+                                  <div className="border border-white/60"></div>
+                                  <div className="border border-white/60"></div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 底部提示說明與快速清空 */}
+                  <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-600 items-center justify-between border-t border-slate-100 pt-4">
+                    <div className="flex gap-4">
+                      <span className="flex items-center gap-1.5 font-bold">
+                        <span className="w-3.5 h-3.5 rounded bg-blue-600 inline-block border border-blue-400"></span> 橫向擺放 (藍板)
+                      </span>
+                      <span className="flex items-center gap-1.5 font-bold">
+                        <span className="w-3.5 h-3.5 rounded bg-teal-600 inline-block border border-teal-400"></span> 直向擺放 (綠板)
+                      </span>
+                      <span className="flex items-center gap-1.5 font-bold">
+                        <span className="w-3.5 h-3.5 rounded bg-slate-100 inline-block border border-slate-400"></span> 空置天台 (水泥灰)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-amber-600 font-extrabold flex items-center gap-1 mr-2">
+                        <Move className="w-3.5 h-3.5 animate-bounce" /> 用手指在板上滑動即可快速連續複製！單擊板子可以回收。
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 即時反饋看板 / 出界與重疊診斷 */}
+                {diagnosticMsg.text && (
+                  <div className={`p-4 rounded-2xl border-2 flex items-center gap-2.5 text-xs font-bold transition-all ${
+                    diagnosticMsg.type === 'success' 
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800' 
+                      : diagnosticMsg.type === 'error'
+                      ? 'bg-rose-50 border-rose-300 text-rose-800 animate-pulse'
+                      : 'bg-white border-slate-200 text-slate-600 shadow-sm'
+                  }`}>
+                    <span>📢</span>
+                    <p>{diagnosticMsg.text}</p>
+                  </div>
+                )}
+
+                {/* 底部 快捷工具區 */}
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
+                  <div className="flex gap-2 w-full sm:w-auto">
+                    <button
+                      onClick={() => setOrientation(orientation === 'H' ? 'V' : 'H')}
+                      className="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-extrabold py-2.5 px-5 rounded-xl text-xs flex items-center gap-2 border border-slate-300 shadow-sm flex-1 sm:flex-initial"
+                    >
+                      <RotateCw className="w-4 h-4 text-emerald-600" />
+                      切換新板擺向 ({orientation === 'H' ? '目前橫向 ➡️' : '目前直向 ⬇️'})
+                    </button>
+                  </div>
+
+                  <div className="flex gap-2 w-full sm:w-auto justify-end">
+                    <button
+                      onClick={handleClear}
+                      className="bg-rose-50 hover:bg-rose-100 active:scale-95 border border-rose-200 text-rose-700 font-bold py-2.5 px-5 rounded-xl text-xs flex-1 sm:flex-initial"
+                    >
+                      全部清空
+                    </button>
+                    
+                    {/* 當 coverage 達到 100% 時亮起大按鈕 */}
+                    {isCompleted && (
+                      <button
+                        onClick={() => setCurrentPage('notebook')}
+                        className="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black py-2.5 px-6 rounded-xl text-xs flex items-center gap-1.5 border-2 border-emerald-400 shadow-md animate-pulse flex-1 sm:flex-initial"
+                      >
+                        進入特工筆記本 ➡️
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 挑戰 100% 成功時的「解鎖前往特工筆記」底部大通知欄 */}
+                {isCompleted && (
+                  <div className="p-5 bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-400 rounded-3xl flex flex-col sm:flex-row justify-between items-center gap-4 shadow-lg animate-bounce-short">
+                    <div className="flex items-center gap-3">
+                      <span className="text-3xl">🏆</span>
+                      <div>
+                        <h4 className="font-black text-slate-800 text-sm">天台已 100% 完美密鋪成功！</h4>
+                        <p className="text-xs text-slate-500 mt-0.5">太集體智慧了！「特工小隊筆記本」已解鎖，請填寫反思筆記！</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setCurrentPage('notebook')}
+                      className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black rounded-2xl shadow-md transition-all flex items-center gap-2 text-sm"
+                    >
+                      進入特工筆記本 ➡️
+                    </button>
+                  </div>
+                )}
+
+              </div>
+            ) : (
+              /* ==================== 頁面二：特工小隊筆記頁面 ==================== */
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md flex flex-col gap-6 animate-fade-in font-sans">
+                
+                {/* 筆記本頂部導航 */}
+                <div className="flex justify-between items-center border-b pb-4 border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-emerald-600" />
+                      📝 特工小隊筆記本
+                    </h2>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
+                      <Unlock className="w-3 h-3" /> 挑戰成功解鎖
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setCurrentPage('tiling')}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border border-slate-200 shadow-sm"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    返回天台修改設計（想挑戰第二種拼法嗎？）
+                  </button>
+                </div>
+
+                {/* 筆記頁雙欄佈局 */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  
+                  {/* 左側：天台微型設計縮圖（帶有水泥底灰） */}
+                  <div className="lg:col-span-5 flex flex-col gap-3">
+                    <span className="text-xs font-bold text-slate-500">📸 我們的天台設計圖：</span>
+                    <div className="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 shadow-inner">
+                      
+                      {/* 精緻比例的微型網格 */}
+                      <div 
+                        className="grid relative gap-[1px] bg-slate-300 rounded overflow-hidden p-[1px]"
+                        style={{ 
+                          gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
+                          gridTemplateRows: `repeat(${ROWS}, 16px)` 
+                        }}
+                      >
+                        {/* 1. 水泥灰底格背景 */}
+                        {Array.from({ length: ROWS }).map((_, rIdx) => (
+                          Array.from({ length: COLS }).map((_, cIdx) => (
+                            <div 
+                              key={`mini-bg-${rIdx}-${cIdx}`} 
+                              className="bg-slate-100"
+                              style={{
+                                gridColumn: `${cIdx + 1}`,
+                                gridRow: `${rIdx + 1}`
+                              }}
+                            />
+                          ))
+                        ))}
+                        
+                        {/* 2. 原生 Grid 太陽能板縮圖 */}
+                        {placedTiles.map(tile => (
+                          <div
+                            key={`mini-tile-${tile.id}`}
+                            className="p-[0.3px]"
+                            style={{
+                              gridColumn: `${tile.x + 1} / span ${tile.w}`,
+                              gridRow: `${tile.y + 1} / span ${tile.h}`,
+                              zIndex: 10
+                            }}
+                          >
+                            <div className={`w-full h-full rounded-[1px] border-[0.5px] flex items-center justify-center relative overflow-hidden ${
+                              tile.orientation === 'H' ? 'bg-blue-600/95 border-blue-400/50' : 'bg-teal-600/95 border-teal-400/50'
+                            }`}>
+                              {/* 微縮矽晶線紋路 */}
+                              <div className="absolute inset-0 opacity-10 grid grid-cols-2 grid-rows-1 gap-[0.5px] p-[0.5px]">
+                                <div className="border-[0.2px] border-white/60"></div>
+                                <div className="border-[0.2px] border-white/60"></div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mt-2">
+                      <div className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-2">天台密鋪戰報</div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>總板數：<span className="font-bold text-slate-800">{totalTilesCount} 塊</span></div>
+                        <div>覆蓋進度：<span className="font-bold text-emerald-600">{coveragePercent}% (完美 100% 密鋪)</span></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 右側：精簡 Q1 - Q3 問答 */}
+                  <div className="lg:col-span-7 flex flex-col gap-5 text-xs">
+                    
+                    {/* Q1 數量驗證答題區 - 嚴格數字比對 */}
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col gap-2">
+                      <label className="block text-slate-700 font-extrabold text-sm">
+                        Q1. 特工數數看：你們這次完美密鋪的設計中，分別用了幾塊橫向與直向的太陽能板呢？
+                      </label>
+                      
+                      <div className="flex flex-wrap gap-4 items-center mt-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-blue-600">藍色橫向板：</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={reflections.studentHCount}
+                            onChange={(e) => setReflections({ ...reflections, studentHCount: e.target.value })}
+                            placeholder="幾塊？"
+                            className="w-24 bg-white border border-slate-300 rounded-xl p-2 text-center text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-sm"
+                          />
+                          <span className="font-bold text-slate-500">塊</span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-teal-600">綠色直向板：</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={reflections.studentVCount}
+                            onChange={(e) => setReflections({ ...reflections, studentVCount: e.target.value })}
+                            placeholder="幾塊？"
+                            className="w-24 bg-white border border-slate-300 rounded-xl p-2 text-center text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-sm"
+                          />
+                          <span className="font-bold text-slate-500">塊</span>
+                        </div>
+                      </div>
+
+                      {/* 嚴謹驗證回饋機制 */}
+                      {reflections.studentHCount !== '' && reflections.studentVCount !== '' && (
+                        <div className={`mt-2 p-3 rounded-xl border flex items-center gap-2 font-bold transition-all ${
+                          isQ1Correct 
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 animate-bounce-short' 
+                            : 'bg-rose-50 border-rose-300 text-rose-800'
+                        }`}>
+                          {isQ1Correct ? (
+                            <span className="flex items-center gap-1.5 text-emerald-600">
+                              <Check className="w-5 h-5" /> 數量完全正確！你們真的很細心，大功告成！
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1.5 text-rose-600">
+                              <AlertTriangle className="w-5 h-5 animate-pulse" /> 數量不對喔，再仔細數數左側縮圖上的板子吧！加油！
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Q2 評分 */}
+                    <div>
+                      <label className="block text-slate-700 font-extrabold mb-1.5">Q2. 你給自己小組這次密鋪的圖案外觀打幾分？</label>
+                      <div className="flex gap-3 items-center">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            onClick={() => setReflections({ ...reflections, starRating: star })}
+                            className="text-2xl focus:outline-none transition-transform active:scale-125"
+                          >
+                            {star <= reflections.starRating ? '★' : '☆'}
+                          </button>
+                        ))}
+                        <span className="text-slate-500 font-extrabold ml-1">({reflections.starRating} 星)</span>
+                      </div>
+                    </div>
+
+                    {/* Q3 探究邊長關係 */}
+                    <div>
+                      <label className="block text-slate-700 font-extrabold mb-1.5">
+                        Q3. 太陽能板與天台的邊長有什麼關係？
+                      </label>
+                      <textarea
+                        rows="5"
+                        value={reflections.reasoning}
+                        onChange={(e) => setReflections({ ...reflections, reasoning: e.target.value })}
+                        placeholder="請在此輸入你們小組的大發現..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 focus:outline-none focus:border-emerald-500 resize-none font-medium leading-relaxed"
+                      ></textarea>
+                    </div>
+
+                    {/* 複製並產生探究報告 */}
+                    <button
+                      onClick={handleExportReport}
+                      className="w-full mt-3 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black py-3.5 px-4 rounded-2xl transition-all duration-150 flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/10 text-sm"
+                    >
+                      <Award className="w-5 h-5 inline-block mr-1.5" />
+                      複製並產生探究報告 🏆
+                    </button>
+                  </div>
+
+                </div>
+
+              </div>
+            )}
+
+          </main>
+
+          {/* 底部 */}
+          <footer className="bg-white border-t border-slate-200 py-3 text-center text-[10px] text-slate-400 font-bold shadow-inner">
+            ☀️ 學校天台太陽能板密鋪任務模擬系統 — 學校數學建模工作坊
+          </footer>
+        </div>
+      );
+    }
+
+    // 渲染 React 應用
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
